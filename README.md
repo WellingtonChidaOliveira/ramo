@@ -1,7 +1,7 @@
 # Ramo
 
 Cliente git local para uso pessoal, com as funções principais de um cliente gráfico como o GitKraken.
-Roda só em `127.0.0.1:8480` e chama o `git` instalado na máquina. Nada sai do computador além do que o próprio git envia (fetch, pull, push e clone).
+Roda localmente e chama o `git` instalado na máquina. Nada sai do computador além do que o próprio git envia (fetch, pull, push e clone).
 
 ## O que faz
 
@@ -29,9 +29,9 @@ npm run build      # build do front (dist/)
 npm start          # servidor em http://localhost:8480
 ```
 
-Para desenvolver: `npm run dev` (Vite com recarga em http://localhost:5180, com o `npm start` rodando junto), `npm test` e `npm run typecheck`.
+Para desenvolver, rode `npm run dev` e abra http://localhost:5180. O Vite serve a interface com recarga automática e a API na mesma porta. Para verificar o código, rode `npm test` e `npm run typecheck`.
 
-A lista de repos abertos fica em `~/.config/ramo/repos.json` (variável `RAMO_LISTA`); a porta pode mudar com `RAMO_PORTA`.
+A lista de repos abertos fica em `~/.config/ramo/repos.json` (variável `RAMO_LISTA`). A porta do `npm start` pode mudar com `RAMO_PORTA`.
 
 ## Segurança
 
