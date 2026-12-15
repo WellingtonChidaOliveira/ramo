@@ -34,6 +34,11 @@ export class NodeGitRunner implements GitRunner {
       child.stdout.on("data", (chunk: Buffer) => stdout.push(chunk));
       child.stderr.on("data", (chunk: Buffer) => stderr.push(chunk));
       child.on("error", reject);
+      // git pode sair sem ler o stdin (comando inválido, repo travado...). Escrever nele então dá EPIPE,
+      // que sem handler derruba o processo Node inteiro (PR #1). O erro real do git chega no "close".
+      child.stdin.on("error", (error: NodeJS.ErrnoException) => {
+        if (error.code !== "EPIPE") reject(error);
+      });
       child.on("close", (code) => {
         const out = Buffer.concat(stdout).toString("utf8");
         if (code === 0 || options.okExitCodes?.includes(code ?? -1)) return resolve(out || Buffer.concat(stderr).toString("utf8"));

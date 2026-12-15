@@ -19,6 +19,7 @@ export function RepoWorkspace({ api, repo, onLeave }: { api: RamoApi; repo: Repo
   const workspace = useWorkspaceState(api, repo.path);
   const [search, setSearch] = useState("");
   useEscapeClosesDiff(workspace);
+  useRepoSwitchShortcut(onLeave);
   useEffect(() => void (document.title = `${repo.name} — Ramo`), [repo.name]);
   return (
     <WorkspaceContext.Provider value={workspace}>
@@ -94,4 +95,18 @@ function useEscapeClosesDiff(workspace: Workspace): void {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [openDiff, openOverlay]);
+}
+
+/** Ctrl+P (como a paleta do GitKraken) volta para a busca de repositórios. */
+function useRepoSwitchShortcut(onLeave: () => void): void {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "p") return;
+      // Sem isso o navegador abriria a janela de impressão.
+      event.preventDefault();
+      onLeave();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onLeave]);
 }

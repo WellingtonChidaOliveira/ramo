@@ -20,7 +20,7 @@ export function Toolbar({ repoName, search, onSearch, onLeave }: ToolbarProps) {
   const hasStash = (data.refs?.stashes.length ?? 0) > 0;
   return (
     <header className="toolbar">
-      <button className="repo-button" onClick={onLeave} title="Trocar de repositório">◂ {repoName}</button>
+      <button className="repo-button" onClick={onLeave} title="Trocar de repositório (Ctrl+P)">◂ {repoName}</button>
       <span className="branch-badge" title={status?.upstream ? `rastreando ${status.upstream}` : "sem upstream"}>
         ⎇ {branch}
         {status && status.ahead > 0 && <span className="track ahead">↑{status.ahead}</span>}

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import type { RepoEntry } from "../shared/ramo-types.ts";
 import type { RamoApi } from "./ramo-api.ts";
+import { mergeRepoLists, searchRepos, type RepoSearchItem } from "./repo-search.ts";
 import { useDialogs } from "./ui/dialogs.tsx";
 import { useToast } from "./ui/Toasts.tsx";
 
@@ -9,68 +10,102 @@ interface RepoPickerProps {
   onOpen: (repo: RepoEntry) => void;
 }
 
-/** Tela inicial: repos recentes, abrir por caminho, clonar, criar, e repos encontrados na home. */
-export function RepoPicker({ api, onOpen }: RepoPickerProps) {
-  const [recent, setRecent] = useState<RepoEntry[]>([]);
-  const [home, setHome] = useState("");
-  const [found, setFound] = useState<RepoEntry[] | null>(null);
-  const toast = useToast();
-  const reload = () => api.listRepos().then((result) => (setRecent(result.repos), setHome(result.home)));
-  useEffect(() => void reload(), []);
+type Attempt = (label: string, task: () => Promise<RepoEntry>) => Promise<void>;
 
-  const attempt = async (label: string, task: () => Promise<RepoEntry>) => {
+/**
+ * Tela inicial: uma busca única sobre os repos recentes e os encontrados na home.
+ * Setas escolhem, Enter abre; digitar um caminho começando com "/" e Enter abre aquela pasta.
+ */
+export function RepoPicker({ api, onOpen }: RepoPickerProps) {
+  const { recent, discovered, home, reload } = useRepoLists(api);
+  const [query, setQuery] = useState("");
+  const [active, setActive] = useState(0);
+  const toast = useToast();
+  const results = useMemo(() => searchRepos(mergeRepoLists(recent, discovered ?? []), query), [recent, discovered, query]);
+  useEffect(() => setActive(0), [query]);
+
+  const attempt: Attempt = async (label, task) => {
     try {
       onOpen(await task());
     } catch (error) {
       toast("erro", label, error instanceof Error ? error.message : String(error));
     }
   };
-  const remove = async (repo: RepoEntry) => (await api.removeRepo(repo.path), void reload());
+  // Encontrados ainda não estão na lista do servidor: abrir registra o repo antes.
+  const open = (item: RepoSearchItem) => (item.recent ? onOpen(item) : void attempt("Abrir repositório", () => api.openRepo(item.path)));
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "ArrowDown") (event.preventDefault(), setActive(Math.min(active + 1, results.length - 1)));
+    if (event.key === "ArrowUp") (event.preventDefault(), setActive(Math.max(active - 1, 0)));
+    if (event.key !== "Enter") return;
+    if (results[active]) return open(results[active]);
+    if (query.trim().startsWith("/")) void attempt("Abrir repositório", () => api.openRepo(query.trim()));
+  };
 
   return (
     <div className="picker">
       <div className="picker-card">
         <h1><img src="/ramo.svg" alt="" width={40} /> Ramo</h1>
         <p className="muted">Cliente git local. Nada sai do seu computador além do que o próprio git envia (fetch/push).</p>
-        <PickerActions api={api} home={home} attempt={attempt} />
-        <h2>Recentes</h2>
-        {recent.length === 0 && <p className="muted">Nenhum repositório aberto ainda.</p>}
+        <div className="picker-actions">
+          <input autoFocus className="repo-search" placeholder="Buscar repositório pelo nome ou pasta — ou digite um caminho /…" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={onKeyDown} />
+          <CreateButtons api={api} home={home} attempt={attempt} />
+        </div>
+        <SearchStatus discovering={discovered === null} home={home} total={results.length} query={query} />
         <ul className="repo-list">
-          {recent.map((repo) => (
-            <li key={repo.path} onClick={() => onOpen(repo)}>
-              <strong>{repo.name}</strong>
-              <span className="muted">{repo.path}</span>
-              <button className="icon-button" title="Tirar da lista (não apaga nada)" onClick={(e) => (e.stopPropagation(), void remove(repo))}>✕</button>
-            </li>
+          {results.map((item, index) => (
+            <RepoRow key={item.path} item={item} active={index === active} onOpen={() => open(item)} onHover={() => setActive(index)} onRemove={() => void api.removeRepo(item.path).then(reload)} />
           ))}
         </ul>
-        <h2>Encontrados em {home}</h2>
-        {found === null ? (
-          <button onClick={() => void api.discoverRepos().then((result) => setFound(result.repos))}>Procurar repositórios</button>
-        ) : (
-          <ul className="repo-list">
-            {found.map((repo) => (
-              <li key={repo.path} onClick={() => void attempt("Abrir repositório", () => api.openRepo(repo.path))}>
-                <strong>{repo.name}</strong>
-                <span className="muted">{repo.path}</span>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
     </div>
   );
 }
 
-interface PickerActionsProps {
-  api: RamoApi;
-  home: string;
-  attempt: (label: string, task: () => Promise<RepoEntry>) => Promise<void>;
+/** Recentes vêm na hora; a procura na home roda em segundo plano (null = ainda procurando). */
+function useRepoLists(api: RamoApi) {
+  const [recent, setRecent] = useState<RepoEntry[]>([]);
+  const [discovered, setDiscovered] = useState<RepoEntry[] | null>(null);
+  const [home, setHome] = useState("");
+  const reload = () => api.listRepos().then((result) => (setRecent(result.repos), setHome(result.home)));
+  useEffect(() => {
+    void reload();
+    api.discoverRepos().then((result) => setDiscovered(result.repos), () => setDiscovered([]));
+  }, [api]);
+  return { recent, discovered, home, reload };
 }
 
-function PickerActions({ api, home, attempt }: PickerActionsProps) {
+function SearchStatus({ discovering, home, total, query }: { discovering: boolean; home: string; total: number; query: string }) {
+  const typedPath = query.trim().startsWith("/");
+  return (
+    <p className="muted search-status">
+      {total === 0 && typedPath ? "Enter abre esta pasta como repositório." : `${total} repositório${total === 1 ? "" : "s"}`}
+      {discovering && ` · procurando repos em ${home}…`}
+      {!typedPath && total > 0 && " · ↑↓ escolhe, Enter abre"}
+    </p>
+  );
+}
+
+interface RepoRowProps {
+  item: RepoSearchItem;
+  active: boolean;
+  onOpen: () => void;
+  onHover: () => void;
+  onRemove: () => void;
+}
+
+function RepoRow({ item, active, onOpen, onHover, onRemove }: RepoRowProps) {
+  return (
+    <li className={active ? "active" : ""} onClick={onOpen} onMouseEnter={onHover} ref={(element) => active && element?.scrollIntoView({ block: "nearest" })}>
+      <strong>{item.name}</strong>
+      <span className="muted">{item.path}</span>
+      {item.recent && <span className="recent-badge">recente</span>}
+      {item.recent && <button className="icon-button" title="Tirar dos recentes (não apaga nada)" onClick={(e) => (e.stopPropagation(), onRemove())}>✕</button>}
+    </li>
+  );
+}
+
+function CreateButtons({ api, home, attempt }: { api: RamoApi; home: string; attempt: Attempt }) {
   const { prompt } = useDialogs();
-  const [path, setPath] = useState("");
   const clone = async () => {
     const answer = await prompt({ title: "Clonar repositório", fields: [{ name: "url", label: "URL", placeholder: "https://github.com/dono/repo.git" }, { name: "destino", label: "Pasta onde criar o clone", initial: `${home}/src` }], confirmLabel: "Clonar" });
     if (answer) await attempt("Clonar", () => api.cloneRepo(answer.text.url, answer.text.destino));
@@ -80,13 +115,9 @@ function PickerActions({ api, home, attempt }: PickerActionsProps) {
     if (answer) await attempt("Criar repositório", () => api.initRepo(answer.text.caminho));
   };
   return (
-    <div className="picker-actions">
-      <form onSubmit={(e) => (e.preventDefault(), void attempt("Abrir repositório", () => api.openRepo(path.trim())))}>
-        <input placeholder={`${home}/meu-projeto`} value={path} onChange={(e) => setPath(e.target.value)} />
-        <button className="primary" type="submit" disabled={path.trim() === ""}>Abrir</button>
-      </form>
+    <>
       <button onClick={() => void clone()}>Clonar…</button>
-      <button onClick={() => void create()}>Novo repositório…</button>
-    </div>
+      <button onClick={() => void create()}>Novo…</button>
+    </>
   );
 }

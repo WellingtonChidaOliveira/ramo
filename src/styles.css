@@ -228,3 +228,10 @@ tr.line-selected .line-marker { color: var(--blue) !important; font-weight: 700;
 .rebase-step.action-reword { border-left: 3px solid var(--yellow); }
 .rebase-footer { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--border); background: var(--bg-raised); position: sticky; bottom: 0; }
 .error-text { color: var(--red); margin-right: auto; }
+
+/* Busca de repositórios na tela inicial */
+.repo-search { flex: 1; font-size: 14px; padding: 9px 12px; }
+.search-status { margin: 10px 2px 8px; font-size: 12px; }
+.repo-list li.active { background: var(--bg-selected); }
+.recent-badge { font-size: 10px; color: var(--accent); border: 1px solid var(--accent-dim); border-radius: 8px; padding: 0 6px; }
+.picker-card .repo-list { max-height: 62vh; overflow-y: auto; }
