@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -50,7 +50,7 @@ describe("API HTTP com git de verdade", () => {
   let baseUrl: string;
 
   before(async () => {
-    root = mkdtempSync(join(tmpdir(), "ramo-teste-"));
+    root = mkdtempSync(join(realpathSync(tmpdir()), "ramo-teste-"));
     repo = makeRepo(root);
     const runner = new NodeGitRunner();
     const registry = new RepoRegistry(runner, new JsonRepoListFile(join(root, "repos.json")), new NodeFolderBrowser());
