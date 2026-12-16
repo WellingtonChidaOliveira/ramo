@@ -31,6 +31,21 @@ npm start          # servidor em http://localhost:8480
 
 Para desenvolver, rode `npm run dev` e abra http://localhost:5180. O Vite serve a interface com recarga automática e a API na mesma porta. Para verificar o código, rode `npm test` e `npm run typecheck`.
 
+### App para Mac
+
+```bash
+npm run app        # gera build/Ramo.app, instala em ~/Applications e cria o comando `ramo`
+```
+
+O app é uma janela nativa (Swift + WebKit) que sobe o servidor sozinho na porta 8481 e o encerra ao fechar, mesmo se o app travar. Ele usa o Node da sua shell (nvm ou Homebrew). Para forçar outro, use `RAMO_NODE=/caminho/do/node`.
+
+Para abrir um repo direto nas alterações:
+- `ramo .` no terminal, ou `ramo <pasta>` (subpasta também serve);
+- arrastar a pasta para o ícone no Dock ou para a janela;
+- ⌘O dentro do app.
+
+Atalhos da janela: ⌘R recarrega, ⌘+ / ⌘− / ⌘0 mudam o tamanho do texto. O log do servidor fica em `~/Library/Logs/Ramo/server.log` (menu Visualizar). Depois de mudar o código, rode `npm run app` de novo e reabra o app.
+
 A lista de repos abertos fica em `~/.config/ramo/repos.json` (variável `RAMO_LISTA`). A porta do `npm start` pode mudar com `RAMO_PORTA`.
 
 ## Segurança

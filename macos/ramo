@@ -1,0 +1,8 @@
+#!/bin/sh
+# Opens a folder (default: the current one) in Ramo.app, e.g. `ramo .` inside a repo.
+target=${1:-.}
+if [ ! -d "$target" ]; then
+  echo "ramo: pasta não encontrada: $target" >&2
+  exit 1
+fi
+exec open -a Ramo "$(cd "$target" && pwd)"
